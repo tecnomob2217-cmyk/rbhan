@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ربحان — ابحث عن الفيديو الأصلي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<style>
+#login{position:fixed;inset:0;background:var(--bg);z-index:80;display:flex;align-items:center;justify-content:center;padding:20px}
+#login .box{max-width:380px;width:100%;text-align:center}
+.gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:99px;padding:12px 22px;font-weight:600;cursor:pointer;font-size:15px}
+:root{
+  --primary:#6d4aff; --accent:#14b8a6; --bg:#0f1020; --surface:#1a1b2e; --text:#eef0ff;
+  --muted:color-mix(in srgb,var(--text) 60%,transparent);
+  --line:color-mix(in srgb,var(--text) 12%,transparent);
+  --soft:color-mix(in srgb,var(--text) 6%,transparent);
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:15px;line-height:1.55}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.wrap{max-width:1080px;margin:0 auto;padding:16px 16px 80px}
+header{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--accent));display:grid;place-items:center;font-weight:700;color:#fff;font-size:20px;flex:none}
+header h1{font-size:20px;margin:0}
+header p{margin:0;color:var(--muted);font-size:13px}
+.role{margin-inline-start:auto;font-size:12px;padding:4px 10px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
+nav button{flex:none;border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:99px;cursor:pointer}
+nav button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 4px;font-size:17px}
+.card h3{margin:14px 0 8px;font-size:15px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.btn{border:0;background:var(--primary);color:#fff;padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn.alt{background:var(--soft);color:var(--text);border:1px solid var(--line);font-weight:500}
+.btn.danger{background:#e5484d}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 150px}
+.drop{position:relative;display:block;overflow:hidden;border:2px dashed color-mix(in srgb,var(--primary) 55%,transparent);border-radius:var(--r);padding:28px 16px;text-align:center;cursor:pointer;background:color-mix(in srgb,var(--primary) 7%,transparent);transition:.15s}
+.drop.over{background:color-mix(in srgb,var(--primary) 18%,transparent)}
+.fpick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0;z-index:2}
+.drop b{display:block;font-size:16px;margin-bottom:4px}
+.drop span{color:var(--muted);font-size:13px}
+.preview{margin-top:12px;display:none;gap:12px;align-items:center}
+.preview img,.preview video{width:140px;max-height:100px;object-fit:cover;border-radius:10px;background:#000}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width .2s}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.vid{background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.vid .th{position:relative;aspect-ratio:16/9;background:#000 center/cover no-repeat}
+.vid .th em{position:absolute;bottom:6px;left:6px;font-style:normal;background:rgba(0,0,0,.75);color:#fff;font-size:12px;padding:1px 6px;border-radius:6px;direction:ltr}
+.vid .bd{padding:10px}
+.vid .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vid .m{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.chip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--text)}
+.res{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin-top:10px;background:var(--bg)}
+.res.top{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.res .th{width:132px;aspect-ratio:16/9;border-radius:8px;background:#000 center/cover;flex:none}
+.res .info{flex:1;min-width:0}
+.score{font-weight:700;font-size:18px;color:var(--accent)}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+th{color:var(--muted);font-weight:500;font-size:12px}
+.pay{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-top:10px}
+.pay .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 25%,transparent);flex:none;font-size:18px}
+.pay .dt{font-family:ui-monospace,monospace;direction:ltr;text-align:right;word-break:break-all;font-size:13px;background:var(--soft);padding:4px 8px;border-radius:6px;margin-top:4px;display:inline-block}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.colors label{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px}
+.colors input[type=color]{width:34px;height:34px;border:0;padding:0;background:none;cursor:pointer}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.presets button{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.chap{display:flex;gap:6px;align-items:center;margin-top:6px}
+.chap input{flex:1}
+.chap input.tm{flex:0 0 78px;direction:ltr;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:14px;z-index:50}
+.modal.on{display:flex}
+.modal .box{background:var(--surface);border:1px solid var(--line);border-radius:16px;width:min(720px,100%);max-height:92vh;overflow:auto;padding:16px}
+.modal video{width:100%;border-radius:10px;background:#000;max-height:60vh}
+.pwrap{position:relative;border-radius:10px;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+.pwrap:fullscreen{display:flex;align-items:center;border-radius:0}
+.pwrap:fullscreen video{max-height:100vh;height:100%}
+.wm{position:absolute;pointer-events:none;color:#fff;opacity:.35;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000;white-space:nowrap;transition:top 1.2s,left 1.2s;direction:ltr}
+.shield{position:absolute;inset:0;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;z-index:3}
+.plan{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);cursor:pointer;text-align:start}
+.plan.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.plan .pr{font-size:22px;font-weight:700;color:var(--accent)}
+.ppbtn{background:#ffc439;color:#111;font-weight:700;border-radius:99px;padding:10px 22px;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.lock{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);font-size:26px}
+.chlist button{display:flex;width:100%;justify-content:space-between;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-top:6px;cursor:pointer;text-align:start}
+.chlist button.cur{border-color:var(--accent)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:90vw}
+.toast.on{opacity:1}
+.note{font-size:13px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);margin-bottom:12px}
+.warn{background:color-mix(in srgb,#f5a524 14%,transparent);border-color:color-mix(in srgb,#f5a524 40%,transparent)}
+.hit{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;cursor:pointer}
+.hit:hover{background:var(--soft)}
+.av{width:28px;height:28px;border-radius:50%;flex:none}
+.hidden{display:none!important}
+.ltr{direction:ltr;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<div id="login"><div class="box">
+  <div class="logo" style="width:64px;height:64px;font-size:30px;margin:0 auto 14px" id="lLogo">ر</div>
+  <h1 style="margin:0 0 6px;font-size:22px" id="lName">ربحان</h1>
+  <p class="sub" id="lTag" style="margin-bottom:22px"></p>
+  <button class="gbtn" id="gLogin"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>تسجيل الدخول بحساب Google</button>
+  <p class="sub" id="lErr" style="margin-top:14px;color:#f87171"></p>
+</div></div>
+<div class="wrap">
+  <header>
+    <div class="logo" id="logo">ر</div>
+    <div><h1 id="appName">ربحان</h1><p id="tagline">ارفع صورة أو بداية مقطع ونطلع لك الفيديو الأصلي</p></div>
+    <span class="role" id="role">زائر</span><button class="btn alt sm" id="logout" title="تسجيل الخروج">خروج</button>
+  </header>
+  <div id="banner"></div>
+  <nav id="nav"></nav>
+
+  <!-- البحث -->
+  <section id="v-search">
+    <div class="card">
+      <h2>ابحث عن الفيديو الأصلي</h2>
+      <p class="sub">ارفع صورة (لقطة شاشة) أو مقطع قصير، والأداة تقارن بصمته البصرية بكل فيديوهات قاعدة البيانات وتحدد الفيديو والثانية.</p>
+      <label class="drop" id="qDrop"><b>اضغط هنا لاختيار صورة أو فيديو</b><span>صورة (JPG / PNG) أو فيديو (MP4 / MOV / WEBM)</span><input type="file" id="qFile" accept="image/*,video/*" class="fpick"></label>
+      <div class="preview" id="qPrev"></div>
+      <div class="bar hidden" id="qBar"><i></i></div>
+    </div>
+    <div id="qResults"></div>
+  </section>
+
+  <!-- المكتبة -->
+  <section id="v-library" class="hidden">
+    <div class="card">
+      <h2>مكتبة الفيديوهات</h2>
+      <div class="row">
+        <div style="flex:2 1 220px"><label class="f">الاسم</label><input type="search" id="fName" placeholder="ابحث بالاسم أو الوصف…"></div>
+        <div><label class="f">التصنيف</label><select id="fCat"></select></div>
+        <div><label class="f">الترتيب</label><select id="fSort"><option value="new">الأحدث</option><option value="old">الأقدم</option><option value="name">الاسم</option><option value="long">الأطول</option><option value="short">الأقصر</option></select></div>
+      </div>
+      <div class="row">
+        <div><label class="f">أضيف من تاريخ</label><input type="date" id="fFrom"></div>
+        <div><label class="f">إلى تاريخ</label><input type="date" id="fTo"></div>
+        <div><label class="f">المدة من (دقيقة)</label><input type="number" min="0" id="fDMin" placeholder="0"></div>
+        <div><label class="f">المدة إلى (دقيقة)</label><input type="number" min="0" id="fDMax" placeholder="∞"></div>
+        <div style="flex:0 0 auto"><button class="btn alt" id="fReset">مسح الفلاتر</button></div>
+      </div>
+    </div>
+    <p class="sub" id="libCount"></p>
+    <div class="grid" id="libGrid"></div>
+  </section>
+
+  <!-- الدفع -->
+  <section id="v-pay" class="hidden">
+    <div class="card" id="myStatus"></div>
+    <div class="card" id="ppCard">
+      <h2>اشترك عبر PayPal</h2>
+      <p class="sub" id="payNote"></p>
+      <div id="plans" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))"></div>
+      <div id="ppStep2" class="hidden" style="margin-top:14px">
+        <div class="note">بعد ما تكمل الدفع في PayPal، انسخ <b>رقم العملية (Transaction ID)</b> من إيصال PayPal والصقه هنا، والأدمن يفعّل اشتراكك.</div>
+        <div class="row">
+          <div><label class="f">رقم العملية</label><input type="text" id="ppTxn" class="ltr" placeholder="مثال: 8AB12345CD678901E"></div>
+          <div><label class="f">إيميل PayPal اللي دفعت منه</label><input type="text" id="ppEmail" class="ltr"></div>
+          <div style="flex:0 0 auto"><button class="btn" id="ppSend">إرسال للتأكيد</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="otherPay">
+      <h2>طرق دفع أخرى</h2>
+      <div id="payList"></div>
+    </div>
+  </section>
+
+  <!-- الاشتراكات (أدمن) -->
+  <section id="v-subs" class="hidden">
+    <div class="card">
+      <h2>طلبات الاشتراك</h2>
+      <p class="sub">طابق رقم العملية مع حسابك في PayPal (النشاط ← المعاملات) قبل التفعيل.</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>المستخدم</th><th>الباقة</th><th>رقم العملية</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead><tbody id="rqTable"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>المشتركون</h2>
+      <div style="overflow-x:auto"><table><thead><tr><th>المستخدم</th><th>الباقة</th><th>ينتهي</th><th></th></tr></thead><tbody id="mbTable"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- إدارة الفيديوهات (أدمن) -->
+  <section id="v-manage" class="hidden">
+    <div class="card">
+      <h2>إضافة فيديو</h2>
+      <p class="sub">عند الرفع تُستخرج بصمة بصرية لكل ثانية من الفيديو تلقائياً (قد يأخذ دقيقة للفيديو الطويل). الحد الأقصى لحجم الملف 500 ميجابايت.</p>
+      <div class="row">
+        <div style="flex:2 1 220px"><label class="f">اسم الفيديو</label><input type="text" id="uTitle" placeholder="يؤخذ من اسم الملف إن تُرك فارغاً"></div>
+        <div><label class="f">التصنيف</label><select id="uCat"></select></div>
+      </div>
+      <label class="f">الوصف (اختياري)</label><input type="text" id="uDesc">
+      <label style="margin-top:12px" class="drop" id="uDrop"><b>اضغط هنا لاختيار الفيديو</b><span>MP4 / WEBM / MOV</span><input type="file" id="uFile" accept="video/*" class="fpick"></label>
+      <p class="sub" id="uStatus" style="margin-top:8px"></p>
+      <div class="bar hidden" id="uBar"><i></i></div>
+    </div>
+    <div class="card">
+      <h2>الفيديوهات المرفوعة</h2>
+      <p class="sub">اضغط «تعديل» لتغيير الاسم والتصنيف وتقسيم الفيديو إلى أجزاء.</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>الفيديو</th><th>التصنيف</th><th>المدة</th><th>الأجزاء</th><th>أضيف</th><th></th></tr></thead><tbody id="mTable"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- الإعدادات (المالك) -->
+  <section id="v-settings" class="hidden">
+    <div class="card">
+      <h2>الهوية والألوان</h2>
+      <div class="row">
+        <div><label class="f">اسم الأداة</label><input type="text" id="sName"></div>
+        <div style="flex:2 1 240px"><label class="f">الوصف تحت الاسم</label><input type="text" id="sTag"></div>
+      </div>
+      <h3>الألوان</h3>
+      <div class="colors" id="sColors"></div>
+      <div class="presets" id="sPresets"></div>
+      <div style="margin-top:12px"><button class="btn" id="sSaveTheme">حفظ الهوية والألوان</button></div>
+    </div>
+
+    <div class="card">
+      <h2>PayPal والاشتراكات</h2>
+      <p class="sub">اكتب اسم حسابك في PayPal.me (الجزء بعد paypal.me/) — يُستخدم لإنشاء رابط دفع بالمبلغ الصحيح لكل باقة. لا تكتب كلمة مرور PayPal أو أي مفتاح سري.</p>
+      <div class="row">
+        <div><label class="f">اسم PayPal.me</label><input type="text" id="sPP" class="ltr" placeholder="yourname"></div>
+        <div style="flex:0 0 120px"><label class="f">العملة</label><select id="sCur"><option>USD</option><option>SAR</option><option>EUR</option><option>GBP</option><option>AED</option></select></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="sReq"> البحث وتشغيل الفيديوهات للمشتركين فقط</label>
+      <h3>الباقات</h3>
+      <div id="sPlans"></div>
+      <div class="row" style="margin-top:10px">
+        <div style="flex:0 0 auto"><button class="btn alt" id="sAddPlan">+ إضافة باقة</button></div>
+        <div style="flex:0 0 auto"><button class="btn" id="sSavePP">حفظ إعدادات PayPal</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>طرق دفع أخرى</h2>
+      <p class="sub">تظهر للمستخدمين في تبويب «الدفع». لا تضع كلمات مرور أو أرقام سرية هنا — البيانات مرئية لكل من يفتح الأداة.</p>
+      <label class="f">رسالة أعلى صفحة الدفع (السعر / الباقات)</label><textarea id="sPayNote" rows="2"></textarea>
+      <div id="sPays"></div>
+      <div class="row" style="margin-top:10px">
+        <div style="flex:0 0 auto"><button class="btn alt" id="sAddPay">+ إضافة طريقة دفع</button></div>
+        <div style="flex:0 0 auto"><button class="btn" id="sSavePay">حفظ طرق الدفع</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>التصنيفات</h2>
+      <p class="sub">تُستخدم لتقسيم الفيديوهات وفلترتها.</p>
+      <div class="row"><div><input type="text" id="sCatIn" placeholder="اسم تصنيف جديد"></div><div style="flex:0 0 auto"><button class="btn" id="sCatAdd">إضافة</button></div></div>
+      <div id="sCats" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+
+    <div class="card">
+      <h2>الأدمنز</h2>
+      <p class="sub">الأدمن يقدر يرفع ويعدّل ويحذف الفيديوهات. لازم الشخص يسجّل دخول في الأداة مرة وحدة على الأقل عشان يطلع لك في البحث.</p>
+      <div style="position:relative"><input type="search" id="aSearch" placeholder="ابحث بالاسم أو الإيميل…"><div id="aHits" class="card hidden" style="position:absolute;inset-inline:0;top:44px;z-index:5;padding:6px"></div></div>
+      <div id="aList" style="margin-top:10px"></div>
+    </div>
+  </section>
+</div>
+
+<!-- مشغل -->
+<div class="modal" id="mPlay"><div class="box">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 id="pTitle" style="margin:0;font-size:17px;flex:1"></h2><button class="btn alt sm" data-close>إغلاق</button></div>
+  <div class="pwrap" id="pWrap">
+    <video id="pVideo" controls playsinline controlslist="nodownload nofullscreen noremoteplayback" disablepictureinpicture disableremoteplayback oncontextmenu="return false"></video>
+    <div class="wm" id="pWm"></div>
+    <div class="shield hidden" id="pShield">⏸ رجعت للأداة؟ اضغط للمتابعة</div>
+  </div>
+  <div style="margin-top:8px;display:flex;gap:8px"><button class="btn alt sm" id="pFull">⛶ ملء الشاشة</button><span class="sub" style="margin:0;align-self:center">🔒 مشغّل محمي — التحميل معطّل وعليه علامة مائية باسمك</span></div>
+  <p class="sub" id="pMeta" style="margin-top:8px"></p>
+  <div class="chlist" id="pChaps"></div>
+</div></div>
+
+<!-- تعديل -->
+<div class="modal" id="mEdit"><div class="box">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:17px;flex:1">تعديل الفيديو</h2><button class="btn alt sm" data-close>إغلاق</button></div>
+  <label class="f">الاسم</label><input type="text" id="eTitle">
+  <div class="row"><div><label class="f">التصنيف</label><select id="eCat"></select></div></div>
+  <label class="f">الوصف</label><input type="text" id="eDesc">
+  <h3>تقسيم الفيديو إلى أجزاء</h3>
+  <p class="sub">اكتب الوقت بصيغة دقيقة:ثانية مثل 1:30. المدة الكلية: <span id="eDur" class="ltr"></span></p>
+  <div id="eChaps"></div>
+  <div class="row" style="margin-top:8px">
+    <div style="flex:0 0 auto"><button class="btn alt sm" id="eAddChap">+ جزء</button></div>
+    <div style="flex:0 0 auto"><button class="btn alt sm" id="eAutoChap">تقسيم تلقائي متساوي</button></div>
+    <div style="flex:0 0 80px"><input type="number" id="eAutoN" value="4" min="2" max="50"></div>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <div style="flex:0 0 auto"><button class="btn" id="eSave">حفظ</button></div>
+    <div style="flex:0 0 auto;margin-inline-start:auto"><button class="btn danger" id="eDel">حذف الفيديو</button></div>
+  </div>
+</div></div>
+
+<!-- تأكيد -->
+<div class="modal" id="mConfirm"><div class="box" style="width:min(420px,100%)">
+  <h2 id="cMsg" style="font-size:16px;margin:0 0 14px"></h2>
+  <div class="row"><div style="flex:0 0 auto"><button class="btn danger" id="cYes">نعم، احذف</button></div><div style="flex:0 0 auto"><button class="btn alt" data-close>إلغاء</button></div></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = s => { s = Math.max(0, Math.round(s||0)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h? h+":"+String(m).padStart(2,"0") : m)+":"+String(x).padStart(2,"0"); };
+const parseT = v => { if(!v) return 0; const p=String(v).trim().split(":").map(Number); if(p.some(isNaN)) return NaN; return p.reduce((a,b)=>a*60+b,0); };
+const fmtDate = ms => ms ? new Date(ms).toLocaleDateString("ar-SA-u-ca-gregory",{year:"numeric",month:"short",day:"numeric"}) : "";
+let toastT; const toast = m => { const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),2600); };
+
+/* ---------- الحالة ---------- */
+const DEFAULT_CFG = { appName:"ربحان", tagline:"ارفع صورة أو بداية مقطع ونطلع لك الفيديو الأصلي",
+  colors:{primary:"#6d4aff",accent:"#14b8a6",bg:"#0f1020",surface:"#1a1b2e",text:"#eef0ff"},
+  admins:[], payments:[], paymentNote:"", categories:["عام"],
+  paypalMe:"", currency:"USD", requireSub:false, plans:[{id:"p1",name:"شهري",price:10,days:30}] };
+let members={}, requests=[], myMember=null, myReq=null, myProfile=null;
+const subActive = m => m && m.until > Date.now();
+const canUse = () => isAdmin() || !cfg.requireSub || subActive(myMember);
+let cfg = structuredClone(DEFAULT_CFG);
+let videos = [];
+const FB_CONFIG = {
+  apiKey: "AIzaSyDMzsKgttxdQdxwO4ehJEfN4K69lf-7XtI",
+  authDomain: "tool-rbhan.firebaseapp.com",
+  projectId: "tool-rbhan",
+  storageBucket: "tool-rbhan.firebasestorage.app",
+  messagingSenderId: "1019195077066",
+  appId: "1:1019195077066:web:2e7bf5799703cf413edf33"
+};
+let db=null, storage=null, auth=null, myId=null, isOwner=false, demo=false;
+const AV="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><circle cx="14" cy="14" r="14" fill="#888"/><circle cx="14" cy="11" r="5" fill="#ddd"/><path d="M5 24c2-5 16-5 18 0" fill="#ddd"/></svg>');
+const profCache={}; let allUsers=null;
+const user = {
+  async profiles(ids){ const out={}; await Promise.all(ids.map(async id=>{ if(!profCache[id]){ try{ const s=await db.doc("users/"+id).get(); profCache[id]=s.exists?s.data():{}; }catch{ profCache[id]={}; } }
+    const p=profCache[id]; out[id]={id,name:p.name||"",email:p.email||"",avatarUrl:p.photo||AV}; })); return out; },
+  async search(q){ if(!allUsers){ try{ const s=await db.collection("users").limit(1000).get(); allUsers=s.docs.map(d=>({id:d.id,...d.data()})); }catch{ allUsers=[]; } }
+    q=(q||"").toLowerCase(); return allUsers.filter(u=>!q||(u.name||"").toLowerCase().includes(q)||(u.email||"").toLowerCase().includes(q)).slice(0,8)
+      .map(u=>({id:u.id,name:u.name||u.email||"مستخدم",email:u.email||"",avatarUrl:u.photo||AV,isMe:u.id===myId})); }
+};
+const hashCache = new Map();
+const isAdmin = () => isOwner || (myId && (cfg.admins||[]).includes(myId));
+
+/* ---------- الألوان ---------- */
+const COLOR_LABELS = {primary:"اللون الأساسي",accent:"اللون الثانوي",bg:"الخلفية",surface:"البطاقات",text:"النص"};
+const PRESETS = [
+  {primary:"#6d4aff",accent:"#14b8a6",bg:"#0f1020",surface:"#1a1b2e",text:"#eef0ff"},
+  {primary:"#0e7c66",accent:"#c9a227",bg:"#0b1512",surface:"#13221d",text:"#eef7f2"},
+  {primary:"#e11d48",accent:"#f59e0b",bg:"#140b0e",surface:"#22141a",text:"#fff1f3"},
+  {primary:"#2563eb",accent:"#06b6d4",bg:"#f5f7fb",surface:"#ffffff",text:"#0f172a"},
+  {primary:"#111111",accent:"#d4a373",bg:"#faf7f2",surface:"#ffffff",text:"#1c1917"},
+];
+function applyTheme(c){ const r=document.documentElement.style; Object.entries(c||{}).forEach(([k,v])=>{ if(/^#[0-9a-f]{3,8}$/i.test(v)) r.setProperty("--"+k,v); }); }
+function applyBrand(){
+  applyTheme(cfg.colors);
+  $("appName").textContent = cfg.appName || DEFAULT_CFG.appName;
+  $("tagline").textContent = cfg.tagline || "";
+  $("logo").textContent = (cfg.appName||"ر").trim().charAt(0);
+  document.title = (cfg.appName||"ربحان")+" — ابحث عن الفيديو الأصلي";
+}
+
+/* ---------- التبويبات ---------- */
+const TABS = [
+  {id:"search",label:"🔍 البحث"},{id:"library",label:"🎬 المكتبة"},{id:"pay",label:"💳 الدفع"},
+  {id:"manage",label:"⬆️ إدارة الفيديوهات",admin:true},{id:"subs",label:"🧾 الاشتراكات",admin:true},{id:"settings",label:"⚙️ الإعدادات",owner:true}];
+let tab = "search";
+function renderNav(){
+  const vis = TABS.filter(t => (!t.admin||isAdmin()) && (!t.owner||isOwner));
+  if(!vis.find(t=>t.id===tab)) tab="search";
+  $("nav").innerHTML = vis.map(t=>`<button data-tab="${t.id}" class="${t.id===tab?"on":""}">${t.label}</button>`).join("");
+  TABS.forEach(t => $("v-"+t.id).classList.toggle("hidden", t.id!==tab));
+  $("role").textContent = isOwner ? "المالك" : isAdmin() ? "أدمن" : "مستخدم";
+}
+$("nav").onclick = e => { const b=e.target.closest("button[data-tab]"); if(!b) return; tab=b.dataset.tab; renderNav(); renderTab(); };
+function renderTab(){ ({library:renderLibrary,pay:renderPay,manage:renderManage,subs:renderSubs,settings:renderSettings}[tab]||(()=>{}))(); }
+
+/* ---------- البصمة البصرية (dHash مع قص الحواف السوداء) ---------- */
+const cBig = document.createElement("canvas"); cBig.width=cBig.height=96;
+const xBig = cBig.getContext("2d",{willReadFrequently:true});
+const cSm = document.createElement("canvas"); cSm.width=9; cSm.height=8;
+const xSm = cSm.getContext("2d",{willReadFrequently:true});
+function hashOf(src, w, h){
+  xBig.drawImage(src,0,0,96,96);
+  const d = xBig.getImageData(0,0,96,96).data, L = new Float32Array(96*96);
+  for(let i=0;i<96*96;i++) L[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  const rowM = y=>{let s=0;for(let x=0;x<96;x++)s+=L[y*96+x];return s/96}, colM = x=>{let s=0;for(let y=0;y<96;y++)s+=L[y*96+x];return s/96};
+  let t=0,b=95,l=0,r=95;
+  while(t<40&&rowM(t)<20)t++; while(b>56&&rowM(b)<20)b--; while(l<40&&colM(l)<20)l++; while(r>56&&colM(r)<20)r--;
+  const sx=l/96*w, sy=t/96*h, sw=(r-l+1)/96*w, sh=(b-t+1)/96*h;
+  xSm.drawImage(src,sx,sy,sw,sh,0,0,9,8);
+  const p = xSm.getImageData(0,0,9,8).data, g=[];
+  for(let i=0;i<72;i++) g.push(p[i*4]*.299+p[i*4+1]*.587+p[i*4+2]*.114);
+  let hi=0, lo=0;
+  for(let y=0;y<8;y++) for(let x=0;x<8;x++){ const bit = g[y*9+x] > g[y*9+x+1] ? 1:0, n=y*8+x;
+    if(n<32) hi = (hi | (bit<<n))>>>0; else lo = (lo | (bit<<(n-32)))>>>0; }
+  return hi.toString(16).padStart(8,"0")+lo.toString(16).padStart(8,"0");
+}
+const pop = n => { n=n-((n>>>1)&0x55555555); n=(n&0x33333333)+((n>>>2)&0x33333333); return (((n+(n>>>4))&0x0F0F0F0F)*0x01010101)>>>24; };
+const parseHashes = s => { const n=Math.floor((s||"").length/16), a=new Uint32Array(n*2); for(let i=0;i<n;i++){ a[i*2]=parseInt(s.substr(i*16,8),16); a[i*2+1]=parseInt(s.substr(i*16+8,8),16);} return a; };
+
+function loadVideo(file){
+  return new Promise((res,rej)=>{
+    const v=document.createElement("video"); v.muted=true; v.defaultMuted=true; v.playsInline=true;
+    v.setAttribute("muted",""); v.setAttribute("playsinline",""); v.preload="auto";
+    let done=false; const ok=()=>{ if(done) return; done=true; clearTimeout(to); res(v); };
+    const to=setTimeout(()=>{ if(!done){ done=true; rej(new Error("المتصفح ما قدر يفتح الفيديو. جرّب ملف MP4 (H.264) أو متصفح Chrome / Safari محدّث.")); } },20000);
+    v.onloadeddata=ok; v.oncanplay=ok;
+    v.onloadedmetadata=()=>{ const p=v.play(); if(p&&p.then) p.then(()=>{ v.pause(); }).catch(()=>{}); };
+    v.onerror=()=>{ if(done) return; done=true; clearTimeout(to); rej(new Error("صيغة الفيديو غير مدعومة في هذا المتصفح. حوّله إلى MP4 (H.264) وجرّب مرة ثانية.")); };
+    v.style.cssText="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;left:0";
+    document.body.appendChild(v);
+    v.src = URL.createObjectURL(file); v.load();
+  });
+}
+function seek(v,t){ return new Promise(res=>{ const done=()=>{v.removeEventListener("seeked",done);clearTimeout(to);res();}; const to=setTimeout(done,4000); v.addEventListener("seeked",done); v.currentTime=Math.min(t, Math.max(0,v.duration-0.05)); }); }
+function thumbOf(src,w,h){ const c=document.createElement("canvas"); c.width=320; c.height=Math.round(320*h/w)||180; c.getContext("2d").drawImage(src,0,0,c.width,c.height); return c.toDataURL("image/jpeg",.7); }
+
+async function indexVideo(file, onProg){
+  const v = await loadVideo(file);
+  const dur = v.duration;
+  if(!isFinite(dur)||dur<=0) throw new Error("مدة الفيديو غير معروفة — جرّب تحويله إلى MP4");
+  if(!v.videoWidth) throw new Error("ما قدرنا نقرأ صورة الفيديو — جرّب ملف MP4 (H.264)");
+  const step = dur<=900 ? 1 : dur/900;
+  const n = Math.max(1, Math.floor(dur/step)+1);
+  let hashes="", thumb="";
+  const thumbAt = Math.min(dur*0.1, 5);
+  for(let i=0;i<n;i++){
+    await seek(v, i*step);
+    hashes += hashOf(v, v.videoWidth, v.videoHeight);
+    if(!thumb && i*step>=thumbAt) thumb = thumbOf(v, v.videoWidth, v.videoHeight);
+    onProg && onProg((i+1)/n);
+  }
+  if(!thumb){ await seek(v,0); thumb=thumbOf(v,v.videoWidth,v.videoHeight); }
+  URL.revokeObjectURL(v.src); v.remove();
+  return {duration:dur, step, hashes, thumb};
+}
+
+/* ---------- البحث ---------- */
+const qDrop=$("qDrop"), qFile=$("qFile");
+["dragover","dragenter"].forEach(ev=>qDrop.addEventListener(ev,e=>{e.preventDefault();qDrop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>qDrop.addEventListener(ev,e=>{e.preventDefault();qDrop.classList.remove("over")}));
+qDrop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) runSearch(f); });
+qFile.onchange=()=>{ const f=qFile.files[0]; if(f) runSearch(f); qFile.value=""; };
+
+function needSub(){ toast("هذه الميزة للمشتركين — اشترك من تبويب الدفع"); tab="pay"; renderNav(); renderTab(); }
+async function runSearch(file){
+  if(!canUse()) return needSub();
+  const prev=$("qPrev"), bar=$("qBar"), out=$("qResults");
+  prev.style.display="flex"; out.innerHTML="";
+  const url=URL.createObjectURL(file);
+  const isVid=file.type.startsWith("video/");
+  prev.innerHTML = (isVid?`<video src="${url}" muted></video>`:`<img src="${url}" alt="">`)+`<div><b>${esc(file.name)}</b><div class="sub" id="qStat" style="margin:0">جاري تحليل الملف…</div></div>`;
+  bar.classList.remove("hidden"); bar.firstElementChild.style.width="0";
+  try{
+    let Q=[], qDur=0;
+    if(isVid){
+      const v=await loadVideo(file); qDur=Math.min(v.duration||0, 8);
+      const times=[]; for(let t=0;t<=qDur+1e-6;t+=0.5) times.push(t);
+      for(let i=0;i<times.length;i++){ await seek(v,times[i]); Q.push({t:times[i],h:hashOf(v,v.videoWidth,v.videoHeight)}); bar.firstElementChild.style.width=(i+1)/times.length*60+"%"; }
+    } else {
+      const img=await createImageBitmap(file); Q=[{t:0,h:hashOf(img,img.width,img.height)}]; bar.firstElementChild.style.width="60%";
+    }
+    const Qn = Q.map(q=>({t:q.t, a:parseInt(q.h.substr(0,8),16), b:parseInt(q.h.substr(8,8),16)}));
+    $("qStat").textContent="جاري المقارنة مع "+videos.length+" فيديو…";
+    await new Promise(r=>setTimeout(r,20));
+    const results=[];
+    for(const vd of videos){
+      let H=hashCache.get(vd.id); if(!H||H.src!==vd.hashes){ H={src:vd.hashes,a:parseHashes(vd.hashes)}; hashCache.set(vd.id,H); }
+      const A=H.a, N=A.length/2, vs=vd.step||1; if(!N) continue;
+      const ks=[]; for(let k=0;k*vs<=qDur+1e-6 && ks.length<10;k++){ const tt=k*vs; let best=Qn[0]; for(const q of Qn) if(Math.abs(q.t-tt)<Math.abs(best.t-tt)) best=q; ks.push(best); }
+      let bestD=1e9, bestO=0;
+      for(let o=0;o<N;o++){
+        let s=0,c=0;
+        for(let k=0;k<ks.length;k++){ const j=o+k; if(j>=N){ s+=32; c++; continue; } s+=pop(A[j*2]^ks[k].a)+pop(A[j*2+1]^ks[k].b); c++; }
+        const m=s/c; if(m<bestD){bestD=m;bestO=o;}
+      }
+      results.push({vd, dist:bestD, t:bestO*vs});
+    }
+    results.sort((a,b)=>a.dist-b.dist);
+    bar.firstElementChild.style.width="100%";
+    $("qStat").textContent = results.length ? "اكتمل البحث" : "لا توجد فيديوهات في قاعدة البيانات بعد";
+    renderResults(results.slice(0,5));
+  }catch(err){ $("qStat").textContent = err.message||"حدث خطأ"; }
+}
+function chapterAt(vd,t){ return (vd.chapters||[]).find(c=>t>=c.start && t<(c.end||Infinity)); }
+function renderResults(rs){
+  const out=$("qResults");
+  if(!rs.length){ out.innerHTML=`<div class="card empty">لا توجد نتائج.</div>`; return; }
+  const sim = d => Math.max(0, Math.round((1-d/32)*100));
+  const strong = rs[0].dist<=12;
+  out.innerHTML = `<div class="card"><h2>${strong?"✅ لقينا الفيديو الأصلي":"🤔 أقرب النتائج"}</h2>
+  <p class="sub">${strong?"أعلى نتيجة متطابقة بدرجة عالية.":"ما فيه تطابق قوي — ممكن الفيديو غير موجود في القاعدة أو الصورة معدّلة كثير."}</p>
+  ${rs.map((r,i)=>{ const ch=chapterAt(r.vd,r.t); return `<div class="res ${i===0&&strong?"top":""}">
+    <div class="th" style="background-image:url('${esc(r.vd.thumb)}')"></div>
+    <div class="info"><div style="font-weight:600">${esc(r.vd.title)}</div>
+    <div class="sub" style="margin:2px 0">عند الدقيقة <b class="ltr">${fmt(r.t)}</b> من <span class="ltr">${fmt(r.vd.duration)}</span>${ch?` · الجزء: ${esc(ch.title)}`:""} ${r.vd.category?`<span class="chip">${esc(r.vd.category)}</span>`:""}</div>
+    <button class="btn sm" data-play="${esc(r.vd.id)}" data-t="${r.t}">▶ شغّل من هذه اللحظة</button></div>
+    <div class="score">${sim(r.dist)}%</div></div>`;}).join("")}</div>`;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-play]"); if(b) openPlayer(b.dataset.play, +b.dataset.t||0); });
+
+/* ---------- المشغل ---------- */
+/* حماية المشغّل: علامة مائية متحركة، إيقاف عند مغادرة الصفحة، تعطيل التحميل والقائمة */
+let wmTimer=null;
+function moveWm(){ const w=$("pWrap"), m=$("pWm"); m.style.top=(8+Math.random()*(w.clientHeight-40))+"px"; m.style.left=(8+Math.random()*Math.max(0,w.clientWidth-m.clientWidth-16))+"px"; }
+function startProtect(){
+  const who = (myProfile&&(myProfile.email||myProfile.name)) || (myId?("ID "+myId.slice(-6)):"زائر");
+  $("pWm").textContent = who+" · "+new Date().toLocaleString("en-GB");
+  moveWm(); clearInterval(wmTimer); wmTimer=setInterval(moveWm,3500);
+}
+function stopProtect(){ clearInterval(wmTimer); }
+function shield(){ const v=$("pVideo"); if(!$("mPlay").classList.contains("on")) return; v.pause(); $("pShield").classList.remove("hidden"); }
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) shield(); });
+window.addEventListener("blur",shield);
+$("pShield").onclick=()=>{ $("pShield").classList.add("hidden"); $("pVideo").play().catch(()=>{}); };
+$("pWrap").addEventListener("contextmenu",e=>e.preventDefault());
+$("pWrap").addEventListener("dragstart",e=>e.preventDefault());
+document.addEventListener("keydown",e=>{ if(!$("mPlay").classList.contains("on")) return;
+  if(e.key==="PrintScreen"||((e.ctrlKey||e.metaKey)&&["s","p"].includes(e.key.toLowerCase()))||(e.metaKey&&e.shiftKey)){ e.preventDefault(); shield(); } });
+document.addEventListener("keyup",e=>{ if(e.key==="PrintScreen") shield(); });
+$("pFull").onclick=async()=>{ try{ if(document.fullscreenElement) await document.exitFullscreen(); else await $("pWrap").requestFullscreen(); setTimeout(moveWm,300);}catch{ toast("ملء الشاشة غير متاح هنا"); } };
+
+function openPlayer(id,t){
+  const vd=videos.find(v=>v.id===id); if(!vd) return;
+  if(!canUse()) return needSub();
+  $("pShield").classList.add("hidden");
+  $("pTitle").textContent=vd.title;
+  $("pMeta").textContent=[vd.category, fmt(vd.duration), fmtDate(vd.createdAt), vd.desc].filter(Boolean).join(" · ");
+  const v=$("pVideo"); v.src = vd.localUrl || vd.url || "";
+  v.onloadedmetadata=()=>{ v.currentTime=t||0; v.play().catch(()=>{}); };
+  const chs=vd.chapters||[];
+  $("pChaps").innerHTML = chs.length? `<h3 style="font-size:14px;margin:10px 0 0">أجزاء الفيديو</h3>`+chs.map(c=>`<button data-seek="${c.start}"><span>${esc(c.title)}</span><span class="ltr sub" style="margin:0">${fmt(c.start)} – ${fmt(c.end)}</span></button>`).join("") : "";
+  const mark=()=>{ const ct=v.currentTime; $("pChaps").querySelectorAll("button").forEach((b,i)=>b.classList.toggle("cur", ct>=chs[i].start && ct<(chs[i].end||Infinity))); };
+  v.ontimeupdate=mark;
+  $("mPlay").classList.add("on");
+  startProtect();
+}
+$("pChaps").onclick=e=>{ const b=e.target.closest("[data-seek]"); if(b){ const v=$("pVideo"); v.currentTime=+b.dataset.seek; v.play().catch(()=>{}); } };
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{ if(e.target===m||e.target.closest("[data-close]")){ m.classList.remove("on"); if(m.id==="mPlay"){ const v=$("pVideo"); v.pause(); v.removeAttribute("src"); v.load(); stopProtect(); } } }));
+
+/* ---------- المكتبة والفلترة ---------- */
+["fName","fCat","fSort","fFrom","fTo","fDMin","fDMax"].forEach(id=>$(id).addEventListener("input",renderLibrary));
+$("fReset").onclick=()=>{ ["fName","fFrom","fTo","fDMin","fDMax"].forEach(id=>$(id).value=""); $("fCat").value=""; $("fSort").value="new"; renderLibrary(); };
+function catOptions(sel, withAll){ const cur=sel.value; sel.innerHTML=(withAll?`<option value="">كل التصنيفات</option>`:"")+(cfg.categories||[]).map(c=>`<option>${esc(c)}</option>`).join(""); if([...sel.options].some(o=>o.value===cur)) sel.value=cur; }
+function filtered(){
+  const q=$("fName").value.trim().toLowerCase(), cat=$("fCat").value,
+    from=$("fFrom").value?new Date($("fFrom").value).getTime():null,
+    to=$("fTo").value?new Date($("fTo").value).getTime()+864e5:null,
+    dmin=$("fDMin").value!==""?+$("fDMin").value*60:null, dmax=$("fDMax").value!==""?+$("fDMax").value*60:null;
+  let r=videos.filter(v=>(!q||(v.title+" "+(v.desc||"")+" "+(v.chapters||[]).map(c=>c.title).join(" ")).toLowerCase().includes(q))
+    &&(!cat||v.category===cat)&&(from==null||v.createdAt>=from)&&(to==null||v.createdAt<to)
+    &&(dmin==null||v.duration>=dmin)&&(dmax==null||v.duration<=dmax));
+  const s=$("fSort").value;
+  r.sort((a,b)=> s==="old"?a.createdAt-b.createdAt : s==="name"?a.title.localeCompare(b.title,"ar") : s==="long"?b.duration-a.duration : s==="short"?a.duration-b.duration : b.createdAt-a.createdAt);
+  return r;
+}
+function renderLibrary(){
+  catOptions($("fCat"),true);
+  const r=filtered();
+  $("libCount").textContent = videos.length ? `${r.length} من ${videos.length} فيديو` : "";
+  $("libGrid").innerHTML = r.length ? r.map(v=>`<div class="vid" data-play="${esc(v.id)}" data-t="0">
+    <div class="th" style="background-image:url('${esc(v.thumb)}')"><em>${fmt(v.duration)}</em>${canUse()?"":'<div class="lock">🔒</div>'}</div>
+    <div class="bd"><div class="t">${esc(v.title)}</div><div class="m">${v.category?`<span class="chip">${esc(v.category)}</span>`:""}<span>${fmtDate(v.createdAt)}</span>${(v.chapters||[]).length?`<span>${v.chapters.length} أجزاء</span>`:""}</div></div></div>`).join("")
+    : `<div class="empty" style="grid-column:1/-1">${videos.length?"لا توجد فيديوهات تطابق الفلاتر.":"لا توجد فيديوهات بعد. الأدمنز يضيفونها من «إدارة الفيديوهات»."}</div>`;
+}
+
+/* ---------- الدفع ---------- */
+const PAY_TYPES={bank:["🏦","تحويل بنكي"],wallet:["📱","محفظة إلكترونية"],link:["🔗","رابط دفع"],card:["💳","بطاقة / Apple Pay"],crypto:["🪙","عملات رقمية"],other:["💰","أخرى"]};
+let selPlan=null;
+const ppLink = p => { const u=(cfg.paypalMe||"").trim().replace(/^.*paypal\.me\//i,"").replace(/[^A-Za-z0-9._-]/g,""); return u ? `https://www.paypal.com/paypalme/${u}/${encodeURIComponent(p.price)}${cfg.currency||"USD"}` : ""; };
+function renderPay(){
+  // حالتي
+  const st=$("myStatus");
+  if(isAdmin()) st.innerHTML=`<h2>حالتك</h2><p class="sub" style="margin:0">أنت ${isOwner?"المالك":"أدمن"} — كل الميزات مفتوحة لك.</p>`;
+  else if(subActive(myMember)) st.innerHTML=`<h2>✅ اشتراكك فعّال</h2><p class="sub" style="margin:0">الباقة: ${esc(myMember.plan||"")} · ينتهي ${fmtDate(myMember.until)}</p>`;
+  else if(myReq && myReq.status==="pending") st.innerHTML=`<h2>⏳ طلبك قيد المراجعة</h2><p class="sub" style="margin:0">رقم العملية <span class="ltr">${esc(myReq.txn)}</span> — بيتفعّل اشتراكك بعد ما يتأكد الأدمن من الدفع.</p>`;
+  else if(myReq && myReq.status==="rejected") st.innerHTML=`<h2>❌ لم يتم تأكيد الدفع</h2><p class="sub" style="margin:0">تأكد من رقم العملية وأرسله مرة ثانية، أو تواصل مع الإدارة.</p>`;
+  else st.innerHTML=`<h2>${cfg.requireSub?"🔒 تحتاج اشتراك":"الاشتراك"}</h2><p class="sub" style="margin:0">${cfg.requireSub?"البحث وتشغيل الفيديوهات متاحة للمشتركين. اختر باقة وادفع عبر PayPal.":"الأداة مفتوحة حالياً، ويمكنك الاشتراك لدعمنا."}</p>`;
+  // PayPal
+  $("payNote").textContent = cfg.paymentNote || "اختر الباقة المناسبة:";
+  const plans=cfg.plans||[]; const showPP = !!(cfg.paypalMe && plans.length);
+  $("ppCard").classList.toggle("hidden", !showPP);
+  if(selPlan && !plans.find(p=>p.id===selPlan)) selPlan=null;
+  $("plans").innerHTML = plans.map(p=>`<div class="plan ${p.id===selPlan?"on":""}" data-plan="${esc(p.id)}"><div style="font-weight:600">${esc(p.name)}</div><div class="pr ltr">${esc(p.price)} ${esc(cfg.currency)}</div><div class="sub" style="margin:0">${p.days} يوم</div>
+    ${p.id===selPlan?`<div style="margin-top:10px"><a class="ppbtn" href="${esc(ppLink(p))}" target="_blank" rel="noopener">ادفع بـ PayPal</a></div>`:""}</div>`).join("");
+  $("plans").querySelectorAll("[data-plan]").forEach(el=>el.onclick=e=>{ if(e.target.closest("a")){ $("ppStep2").classList.remove("hidden"); return; } selPlan=el.dataset.plan; renderPay(); $("ppStep2").classList.remove("hidden"); });
+  $("ppStep2").classList.toggle("hidden", !selPlan);
+  if(myProfile&&myProfile.email&&!$("ppEmail").value) $("ppEmail").value=myProfile.email;
+  // طرق أخرى
+  const ps=(cfg.payments||[]).filter(p=>p.enabled!==false);
+  $("otherPay").classList.toggle("hidden", !ps.length);
+  $("payList").innerHTML = ps.length ? ps.map((p,i)=>{ const [ic,lb]=PAY_TYPES[p.type]||PAY_TYPES.other;
+    const safeLink = /^https?:\/\//i.test(p.link||"") ? p.link : "";
+    return `<div class="pay"><div class="ic">${ic}</div><div style="flex:1;min-width:0"><b>${esc(p.name||lb)}</b> <span class="sub">· ${lb}</span>
+      ${p.details?`<div><span class="dt">${esc(p.details)}</span> <button class="btn alt sm" data-copy="${i}">نسخ</button></div>`:""}
+      ${p.instructions?`<div class="sub" style="margin:6px 0 0">${esc(p.instructions)}</div>`:""}
+      ${safeLink?`<div style="margin-top:6px"><a href="${esc(safeLink)}" target="_blank" rel="noopener">فتح رابط الدفع ↗</a> <span class="sub ltr">${esc(safeLink)}</span></div>`:""}
+    </div></div>`; }).join("") : `<div class="empty">لم تُضبط طرق دفع بعد.</div>`;
+  $("payList").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{ try{ await navigator.clipboard.writeText(ps[+b.dataset.copy].details); toast("تم النسخ"); }catch{ toast("انسخ يدوياً"); } });
+}
+
+$("ppSend").onclick=async()=>{
+  const txn=$("ppTxn").value.trim().toUpperCase(), email=$("ppEmail").value.trim(), p=(cfg.plans||[]).find(x=>x.id===selPlan);
+  if(!p) return toast("اختر باقة");
+  if(!/^[A-Z0-9]{10,25}$/.test(txn)) return toast("رقم العملية غير صحيح — تجده في إيصال PayPal");
+  if(!myId || !db) return toast("سجّل الدخول أولاً");
+  try{ await db.doc("payreq/"+myId).set({uid:myId, planId:p.id, plan:p.name, price:p.price, currency:cfg.currency, days:p.days, txn, email, status:"pending", createdAt:Date.now()});
+    $("ppTxn").value=""; toast("تم الإرسال — بانتظار التأكيد"); }catch(err){ toast("تعذر الإرسال"); }
+};
+
+/* ---------- الاشتراكات (أدمن) ---------- */
+async function renderSubs(){
+  const ids=[...new Set([...requests.map(r=>r.uid||r.id), ...Object.keys(members)])];
+  const ps = user && ids.length ? await user.profiles(ids) : {};
+  const nm = id => esc((ps[id]&&(ps[id].name||ps[id].email))||"مستخدم");
+  const rs=[...requests].sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)||b.createdAt-a.createdAt);
+  const stl={pending:"⏳ بانتظار",approved:"✅ مفعّل",rejected:"❌ مرفوض"};
+  $("rqTable").innerHTML = rs.length ? rs.map(r=>`<tr><td>${nm(r.id)}<div class="sub ltr" style="margin:0">${esc(r.email)}</div></td><td>${esc(r.plan)} · <span class="ltr">${esc(r.price)} ${esc(r.currency)}</span></td>
+    <td class="ltr" style="font-family:ui-monospace,monospace">${esc(r.txn)}</td><td>${fmtDate(r.createdAt)}</td><td>${stl[r.status]||""}</td>
+    <td style="white-space:nowrap">${r.status==="pending"?`<button class="btn sm" data-ok="${esc(r.id)}">تفعيل</button> <button class="btn alt sm" data-no="${esc(r.id)}">رفض</button>`:""}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">لا توجد طلبات.</td></tr>`;
+  const ms=Object.entries(members).sort((a,b)=>b[1].until-a[1].until);
+  $("mbTable").innerHTML = ms.length ? ms.map(([id,m])=>`<tr><td>${nm(id)}</td><td>${esc(m.plan)}</td><td>${subActive(m)?fmtDate(m.until):'<span class="sub">منتهي</span>'}</td><td><button class="btn alt sm" data-cut="${esc(id)}">إلغاء</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">لا يوجد مشتركون.</td></tr>`;
+}
+$("v-subs").addEventListener("click",async e=>{
+  const ok=e.target.closest("[data-ok]"), no=e.target.closest("[data-no]"), cut=e.target.closest("[data-cut]");
+  try{
+    if(ok){ const r=requests.find(x=>x.id===ok.dataset.ok); const cur=members[r.id]; const base=subActive(cur)?cur.until:Date.now();
+      await db.doc("members/"+r.id).set({plan:r.plan, until:base+(+r.days||30)*864e5, approvedBy:myId||"", approvedAt:Date.now()});
+      await db.doc("payreq/"+r.id).update({status:"approved"}); toast("تم التفعيل"); }
+    if(no){ await db.doc("payreq/"+no.dataset.no).update({status:"rejected"}); toast("تم الرفض"); }
+    if(cut){ await db.doc("members/"+cut.dataset.cut).delete(); toast("تم إلغاء الاشتراك"); }
+  }catch(err){ toast("تعذرت العملية"); }
+});
+
+/* ---------- إدارة الفيديوهات ---------- */
+["dragover","dragenter"].forEach(ev=>$("uDrop").addEventListener(ev,e=>{e.preventDefault();$("uDrop").classList.add("over")}));
+["dragleave","drop"].forEach(ev=>$("uDrop").addEventListener(ev,e=>{e.preventDefault();$("uDrop").classList.remove("over")}));
+$("uDrop").addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) uploadVideo(f); });
+$("uFile").onchange=()=>{ const f=$("uFile").files[0]; if(f) uploadVideo(f); $("uFile").value=""; };
+let uploading=false;
+async function uploadVideo(file){
+  if(uploading) return toast("انتظر انتهاء الرفع الحالي");
+  const st=$("uStatus"), bar=$("uBar"); const mb=(file.size/1048576).toFixed(1);
+  if(!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) { st.textContent="❌ الملف المختار مو فيديو"; return; }
+  if(file.size>500*1024*1024) { st.textContent=`❌ حجم الفيديو ${mb} ميجابايت — الحد الأقصى 500.`; return; }
+  if(!db||!storage||!isAdmin()){ st.textContent="❌ الرفع للمالك والأدمنز فقط."; return; }
+  uploading=true; bar.classList.remove("hidden"); bar.firstElementChild.style.width="0";
+  try{
+    st.textContent="جاري استخراج البصمة البصرية…";
+    const idx=await indexVideo(file,p=>{ bar.firstElementChild.style.width=(p*80)+"%"; st.textContent=`جاري استخراج البصمة البصرية… ${Math.round(p*100)}%`; });
+    st.textContent="جاري رفع الملف…";
+    let assetId="", url="", localUrl="";
+    const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
+    const storagePath="videos/"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+"."+ext;
+    const task=storage.ref(storagePath).put(file,{contentType:file.type||"video/mp4"});
+    await new Promise((res,rej)=>task.on("state_changed",sn=>{ const p=sn.bytesTransferred/(sn.totalBytes||1); bar.firstElementChild.style.width=(80+p*12)+"%"; st.textContent=`جاري رفع الملف… ${Math.round(p*100)}%`; },rej,res));
+    url=await task.snapshot.ref.getDownloadURL();
+    bar.firstElementChild.style.width="92%";
+    const doc={ title: $("uTitle").value.trim() || file.name.replace(/\.[^.]+$/,""), desc:$("uDesc").value.trim(), category:$("uCat").value||"",
+      storagePath, url, thumb:idx.thumb, duration:idx.duration, step:idx.step, hashes:idx.hashes, size:file.size, chapters:[], createdAt:Date.now(), addedBy:myId||"" };
+    if(db){ await db.collection("videos").add(doc); } else { videos.push({...doc,id:"d"+Date.now(),localUrl}); onVideos(); }
+    bar.firstElementChild.style.width="100%"; st.textContent="✅ تمت إضافة «"+doc.title+"»"; $("uTitle").value=""; $("uDesc").value="";
+  }catch(err){ const c=err&&err.code;
+    st.textContent="❌ "+(c==="quota_exceeded"?"امتلأت المساحة — احذف فيديوهات قديمة":
+      (c==="permission-denied"||c==="storage/unauthorized")?"ما عندك صلاحية الرفع — لازم تكون المالك أو أدمن":
+      c==="resource_exhausted"?"طلبات كثيرة — انتظر دقيقة وجرّب":
+      (err&&err.message)||"فشل الرفع")+(c?` (${c})`:""); }
+  uploading=false;
+}
+function renderManage(){
+  catOptions($("uCat"),false);
+  const r=[...videos].sort((a,b)=>b.createdAt-a.createdAt);
+  $("mTable").innerHTML = r.length ? r.map(v=>`<tr><td><div style="display:flex;gap:8px;align-items:center"><div style="width:64px;aspect-ratio:16/9;border-radius:6px;background:#000 url('${esc(v.thumb)}') center/cover;flex:none"></div><span>${esc(v.title)}</span></div></td>
+    <td>${esc(v.category||"—")}</td><td class="ltr">${fmt(v.duration)}</td><td>${(v.chapters||[]).length||"—"}</td><td>${fmtDate(v.createdAt)}</td>
+    <td><button class="btn alt sm" data-edit="${esc(v.id)}">تعديل</button></td></tr>`).join("") : `<tr><td colspan="6" class="empty">لا توجد فيديوهات بعد.</td></tr>`;
+}
+$("mTable").onclick=e=>{ const b=e.target.closest("[data-edit]"); if(b) openEdit(b.dataset.edit); };
+
+/* ---------- تعديل وتقسيم ---------- */
+let editing=null;
+function chapRow(c={title:"",start:0,end:0}){ const d=document.createElement("div"); d.className="chap";
+  d.innerHTML=`<input type="text" placeholder="اسم الجزء" value="${esc(c.title)}"><input class="tm" type="text" placeholder="من" value="${fmt(c.start)}"><input class="tm" type="text" placeholder="إلى" value="${fmt(c.end)}"><button class="btn alt sm" title="حذف">✕</button>`;
+  d.querySelector("button").onclick=()=>d.remove(); return d; }
+function openEdit(id){
+  editing=videos.find(v=>v.id===id); if(!editing) return;
+  $("eTitle").value=editing.title; $("eDesc").value=editing.desc||"";
+  catOptions($("eCat"),false); if(editing.category && ![...$("eCat").options].some(o=>o.value===editing.category)) $("eCat").insertAdjacentHTML("beforeend",`<option>${esc(editing.category)}</option>`); $("eCat").value=editing.category||"";
+  $("eDur").textContent=fmt(editing.duration);
+  const box=$("eChaps"); box.innerHTML=""; (editing.chapters||[]).forEach(c=>box.appendChild(chapRow(c)));
+  $("mEdit").classList.add("on");
+}
+$("eAddChap").onclick=()=>{ const rows=$("eChaps").children; let start=0; if(rows.length){ start=parseT(rows[rows.length-1].querySelectorAll("input")[2].value)||0; } $("eChaps").appendChild(chapRow({title:"الجزء "+(rows.length+1),start,end:Math.min(editing.duration,start+60)})); };
+$("eAutoChap").onclick=()=>{ const n=Math.max(2,Math.min(50,+$("eAutoN").value||4)), d=editing.duration/n; $("eChaps").innerHTML=""; for(let i=0;i<n;i++) $("eChaps").appendChild(chapRow({title:"الجزء "+(i+1),start:i*d,end:(i+1)*d})); };
+$("eSave").onclick=async()=>{
+  const chs=[]; for(const r of $("eChaps").children){ const [a,b,c]=r.querySelectorAll("input"); const s=parseT(b.value), e=parseT(c.value);
+    if(isNaN(s)||isNaN(e)) return toast("صيغة الوقت غير صحيحة"); if(e<=s) return toast("نهاية الجزء لازم تكون بعد بدايته"); chs.push({title:a.value.trim()||"جزء",start:s,end:Math.min(e,editing.duration)}); }
+  chs.sort((x,y)=>x.start-y.start);
+  const patch={title:$("eTitle").value.trim()||editing.title, desc:$("eDesc").value.trim(), category:$("eCat").value, chapters:chs};
+  try{ if(db) await db.doc("videos/"+editing.id).update(patch); else { Object.assign(editing,patch); onVideos(); } $("mEdit").classList.remove("on"); toast("تم الحفظ"); }
+  catch(err){ toast("تعذر الحفظ: "+(err.message||"")); }
+};
+$("eDel").onclick=()=>{ $("cMsg").textContent=`حذف «${editing.title}» نهائياً؟ لا يمكن التراجع.`; $("mConfirm").classList.add("on"); };
+$("cYes").onclick=async()=>{ $("mConfirm").classList.remove("on"); const v=editing;
+  try{ if(db){ await db.doc("videos/"+v.id).delete(); if(v.storagePath) storage.ref(v.storagePath).delete().catch(()=>{}); } else { videos=videos.filter(x=>x!==v); onVideos(); }
+    $("mEdit").classList.remove("on"); toast("تم الحذف"); }catch(err){ toast("تعذر الحذف"); } };
+
+/* ---------- الإعدادات ---------- */
+let saving=Promise.resolve();
+function saveCfg(patch){ cfg={...cfg,...patch}; applyBrand(); renderNav();
+  saving=saving.then(async()=>{ if(db) await db.doc("config/main").set(cfg); }).then(()=>toast("تم الحفظ"),err=>toast("تعذر الحفظ: "+(err.message||err.code||""))); return saving; }
+let draftColors=null, draftPays=null;
+function renderSettings(){
+  $("sName").value=cfg.appName||""; $("sTag").value=cfg.tagline||"";
+  draftColors={...DEFAULT_CFG.colors,...cfg.colors};
+  $("sColors").innerHTML=Object.keys(COLOR_LABELS).map(k=>`<label><input type="color" data-c="${k}" value="${draftColors[k]}">${COLOR_LABELS[k]}</label>`).join("");
+  $("sColors").querySelectorAll("input").forEach(i=>i.oninput=()=>{ draftColors[i.dataset.c]=i.value; applyTheme(draftColors); });
+  $("sPresets").innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}" title="قالب ${i+1}" style="background:linear-gradient(135deg,${p.primary} 50%,${p.bg} 50%)"></button>`).join("");
+  $("sPresets").onclick=e=>{ const b=e.target.closest("[data-p]"); if(!b) return; draftColors={...PRESETS[+b.dataset.p]}; applyTheme(draftColors); $("sColors").querySelectorAll("input").forEach(i=>i.value=draftColors[i.dataset.c]); };
+  $("sPP").value=cfg.paypalMe||""; $("sCur").value=cfg.currency||"USD"; $("sReq").checked=!!cfg.requireSub;
+  draftPlans=structuredClone(cfg.plans||[]); drawPlans();
+  $("sPayNote").value=cfg.paymentNote||"";
+  draftPays=structuredClone(cfg.payments||[]); drawPays();
+  drawCats(); drawAdmins();
+}
+let draftPlans=[];
+function drawPlans(){
+  $("sPlans").innerHTML = draftPlans.map((p,i)=>`<div class="chap" data-i="${i}"><input type="text" data-k="name" value="${esc(p.name)}" placeholder="اسم الباقة"><input class="tm" type="number" data-k="price" value="${esc(p.price)}" placeholder="السعر" min="0" step="0.01"><input class="tm" type="number" data-k="days" value="${esc(p.days)}" placeholder="أيام" min="1"><button class="btn alt sm">✕</button></div>`).join("")
+    + (draftPlans.length?`<p class="sub" style="margin:4px 0 0">الاسم · السعر · عدد الأيام</p>`:`<p class="sub">لا توجد باقات.</p>`);
+  $("sPlans").querySelectorAll("[data-i]").forEach(r=>{ const i=+r.dataset.i;
+    r.querySelectorAll("[data-k]").forEach(inp=>inp.oninput=()=>{ draftPlans[i][inp.dataset.k]= inp.type==="number"? +inp.value : inp.value; });
+    r.querySelector("button").onclick=()=>{ draftPlans.splice(i,1); drawPlans(); }; });
+}
+$("sAddPlan").onclick=()=>{ draftPlans.push({id:"p"+Date.now().toString(36),name:"",price:0,days:30}); drawPlans(); };
+$("sSavePP").onclick=()=>{
+  const u=$("sPP").value.trim().replace(/^.*paypal\.me\//i,"").replace(/^@/,"");
+  if(u && !/^[A-Za-z0-9._-]{2,40}$/.test(u)) return toast("اسم PayPal.me غير صحيح");
+  if(draftPlans.some(p=>!p.name||!(p.price>0)||!(p.days>0))) return toast("أكمل اسم وسعر ومدة كل باقة");
+  if($("sReq").checked && !u) return toast("أضف حساب PayPal قبل تفعيل الاشتراك الإجباري");
+  saveCfg({paypalMe:u, currency:$("sCur").value, requireSub:$("sReq").checked, plans:draftPlans});
+};
+$("sSaveTheme").onclick=()=>saveCfg({appName:$("sName").value.trim()||DEFAULT_CFG.appName, tagline:$("sTag").value.trim(), colors:draftColors});
+function drawPays(){
+  $("sPays").innerHTML=draftPays.map((p,i)=>`<div class="pay" data-i="${i}" style="flex-direction:column;align-items:stretch">
+    <div class="row"><div><label class="f">النوع</label><select data-k="type">${Object.entries(PAY_TYPES).map(([k,[ic,lb]])=>`<option value="${k}" ${p.type===k?"selected":""}>${ic} ${lb}</option>`).join("")}</select></div>
+    <div><label class="f">الاسم الظاهر</label><input type="text" data-k="name" value="${esc(p.name)}" placeholder="مثال: بنك الراجحي"></div></div>
+    <label class="f">البيانات (رقم الآيبان / رقم المحفظة / الحساب)</label><input type="text" data-k="details" value="${esc(p.details)}" class="ltr">
+    <label class="f">رابط الدفع (اختياري)</label><input type="text" data-k="link" value="${esc(p.link)}" class="ltr" placeholder="https://">
+    <label class="f">تعليمات (اختياري)</label><input type="text" data-k="instructions" value="${esc(p.instructions)}" placeholder="أرسل الإيصال على الواتساب…">
+    <div class="row" style="margin-top:8px"><label style="flex:0 0 auto;display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="enabled" ${p.enabled!==false?"checked":""}> مفعّلة</label>
+    <div style="flex:0 0 auto;margin-inline-start:auto"><button class="btn alt sm" data-up>↑</button> <button class="btn danger sm" data-rm>حذف</button></div></div></div>`).join("") || `<p class="sub">لا توجد طرق دفع.</p>`;
+  $("sPays").querySelectorAll("[data-i]").forEach(box=>{ const i=+box.dataset.i;
+    box.querySelectorAll("[data-k]").forEach(inp=>inp.oninput=inp.onchange=()=>{ draftPays[i][inp.dataset.k]= inp.type==="checkbox"?inp.checked:inp.value; });
+    box.querySelector("[data-rm]").onclick=()=>{ draftPays.splice(i,1); drawPays(); };
+    box.querySelector("[data-up]").onclick=()=>{ if(i>0){ [draftPays[i-1],draftPays[i]]=[draftPays[i],draftPays[i-1]]; drawPays(); } };
+  });
+}
+$("sAddPay").onclick=()=>{ draftPays.push({type:"bank",name:"",details:"",link:"",instructions:"",enabled:true}); drawPays(); };
+$("sSavePay").onclick=()=>{ const bad=draftPays.find(p=>p.link&&!/^https?:\/\//i.test(p.link)); if(bad) return toast("رابط الدفع لازم يبدأ بـ https://"); saveCfg({payments:draftPays, paymentNote:$("sPayNote").value.trim()}); };
+function drawCats(){ $("sCats").innerHTML=(cfg.categories||[]).map((c,i)=>`<span class="chip" style="font-size:13px;padding:4px 10px">${esc(c)} <button data-rmc="${i}" style="background:none;border:0;cursor:pointer;padding:0 0 0 2px">✕</button></span>`).join(""); }
+$("sCatAdd").onclick=()=>{ const v=$("sCatIn").value.trim(); if(!v) return; if((cfg.categories||[]).includes(v)) return toast("موجود"); $("sCatIn").value=""; saveCfg({categories:[...(cfg.categories||[]),v]}).then(drawCats); drawCats(); };
+$("sCats").onclick=e=>{ const b=e.target.closest("[data-rmc]"); if(!b) return; const c=[...cfg.categories]; c.splice(+b.dataset.rmc,1); saveCfg({categories:c}); drawCats(); };
+
+async function drawAdmins(){
+  const ids=cfg.admins||[]; const box=$("aList");
+  if(!ids.length){ box.innerHTML=`<p class="sub">لا يوجد أدمنز غيرك.</p>`; return; }
+  const ps = user ? await user.profiles(ids) : {};
+  box.innerHTML="";
+  ids.forEach(id=>{ const p=ps[id]||{}; const row=document.createElement("div"); row.className="hit"; row.style.cursor="default";
+    row.innerHTML=`<img class="av" alt=""><span style="flex:1"></span><button class="btn danger sm">إزالة</button>`;
+    row.querySelector("img").src=p.avatarUrl||""; row.querySelector("span").textContent=p.name||"مستخدم";
+    row.querySelector("button").onclick=()=>{ saveCfg({admins:(cfg.admins||[]).filter(x=>x!==id)}); drawAdmins(); };
+    box.appendChild(row); });
+}
+const aS=$("aSearch"), aH=$("aHits");
+async function doSearch(){ if(!user) { aH.classList.add("hidden"); return; } const hits=await user.search(aS.value.trim());
+  const list=hits.filter(h=>!h.isMe && !(cfg.admins||[]).includes(h.id));
+  aH.innerHTML=""; if(!list.length){ aH.innerHTML=`<p class="sub" style="margin:6px">${aS.value?"لا نتائج":"اكتب اسم الشخص…"}</p>`; }
+  list.forEach(h=>{ const r=document.createElement("div"); r.className="hit"; r.innerHTML=`<img class="av" alt=""><span></span>`; r.querySelector("img").src=h.avatarUrl; r.querySelector("span").textContent=h.name+(h.email?" · "+h.email:"");
+    r.onclick=()=>{ saveCfg({admins:[...(cfg.admins||[]),h.id]}); aS.value=""; aH.classList.add("hidden"); drawAdmins(); }; aH.appendChild(r); });
+  aH.classList.remove("hidden"); }
+aS.addEventListener("focus",doSearch); aS.addEventListener("input",doSearch);
+document.addEventListener("click",e=>{ if(!e.target.closest("#aHits")&&e.target!==aS) aH.classList.add("hidden"); });
+
+/* ---------- البيانات ---------- */
+function onVideos(){ if(tab==="library") renderLibrary(); if(tab==="manage") renderManage(); }
+function banner(html,cls=""){ $("banner").innerHTML = html?`<div class="note ${cls}">${html}</div>`:""; }
+
+function showLogin(on){ $("login").style.display=on?"flex":"none"; $("lName").textContent=cfg.appName||"ربحان"; $("lTag").textContent=cfg.tagline||""; $("lLogo").textContent=(cfg.appName||"ر").trim().charAt(0); }
+$("gLogin").onclick=async()=>{ $("lErr").textContent=""; const pr=new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({prompt:"select_account"});
+  try{ await auth.signInWithPopup(pr); }catch(e){
+    if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){ try{ await auth.signInWithRedirect(pr); }catch(e2){ $("lErr").textContent="تعذّر تسجيل الدخول: "+e2.code; } }
+    else if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request") $("lErr").textContent= e.code==="auth/unauthorized-domain" ? "هذا الدومين غير مضاف في Firebase (Authentication ← Settings ← Authorized domains)." : "تعذّر تسجيل الدخول: "+e.code; } };
+$("logout").onclick=()=>auth.signOut().then(()=>location.reload());
+
+let started=false;
+async function start(u){
+  if(started) return; started=true;
+  myId=u.uid; myProfile={name:u.displayName||"",email:u.email||""};
+  db.doc("users/"+myId).set({name:u.displayName||"",email:u.email||"",photo:u.photoURL||"",lastSeen:Date.now()},{merge:true}).catch(()=>{});
+  try{ const o=await db.doc("config/owner").get();
+    if(!o.exists){ await db.doc("config/owner").set({uid:myId,at:Date.now()}); isOwner=true; toast("تم تسجيلك كمالك للأداة"); }
+    else isOwner=o.data().uid===myId;
+  }catch(e){ banner("تعذّر الاتصال بقاعدة البيانات ("+(e.code||"")+"). تأكد من إعداد Firestore وقواعده.","warn"); }
+  renderNav();
+  db.doc("config/main").onSnapshot(s=>{ if(s.exists){ cfg={...structuredClone(DEFAULT_CFG),...s.data()}; cfg.colors={...DEFAULT_CFG.colors,...(cfg.colors||{})}; } applyBrand(); renderNav(); if(tab!=="settings") renderTab(); else drawAdmins(); }, ()=>{});
+  const vt=setTimeout(()=>{ if(!videos.length) $("libCount").textContent="تعذّر الوصول للبيانات حالياً…"; },10000);
+  db.collection("videos").onSnapshot(s=>{ if(!s.metadata.fromCache) clearTimeout(vt); videos=s.docs.map(d=>({id:d.id,...d.data()})); onVideos(); },
+    err=>{ clearTimeout(vt); banner("تعذّر تحميل الفيديوهات ("+(err.code||"")+").","warn"); });
+  db.doc("members/"+myId).onSnapshot(s=>{ myMember=s.exists?s.data():null; renderNav(); renderTab(); },()=>{});
+  db.doc("payreq/"+myId).onSnapshot(s=>{ myReq=s.exists?s.data():null; if(tab==="pay") renderPay(); },()=>{});
+  renderTab();
+}
+function init(){
+  applyBrand(); renderNav();
+  if(!window.firebase){ showLogin(true); $("lErr").textContent="تعذّر تحميل Firebase — تأكد من الاتصال."; $("gLogin").disabled=true; return; }
+  firebase.initializeApp(FB_CONFIG);
+  auth=firebase.auth(); db=firebase.firestore(); storage=firebase.storage();
+  auth.getRedirectResult().catch(e=>{ $("lErr").textContent="تعذّر تسجيل الدخول: "+e.code; });
+  auth.onAuthStateChanged(u=>{ if(!u){ showLogin(true); return; } showLogin(false); start(u); });
+}
+let adminSubbed=false;
+function subAdmin(){
+  if(adminSubbed||!db||!isAdmin()) return; adminSubbed=true;
+  db.collection("payreq").onSnapshot(s=>{ requests=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==="subs") renderSubs(); updBadge(); },()=>{});
+  db.collection("members").onSnapshot(s=>{ members={}; s.docs.forEach(d=>members[d.id]=d.data()); if(tab==="subs") renderSubs(); },()=>{});
+}
+function updBadge(){ const n=requests.filter(r=>r.status==="pending").length; const b=document.querySelector('[data-tab="subs"]'); if(b) b.textContent="🧾 الاشتراكات"+(n?` (${n})`:""); }
+const _rn=renderNav; renderNav=function(){ _rn(); subAdmin(); updBadge(); };
+init();
+})();
+</script>
+</body>
+</html>
