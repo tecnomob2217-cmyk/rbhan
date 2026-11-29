@@ -9,7 +9,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <style>
 #login{position:fixed;inset:0;background:var(--bg);z-index:80;display:flex;align-items:center;justify-content:center;padding:20px}
 #login .box{max-width:380px;width:100%;text-align:center}
@@ -201,14 +200,14 @@ th{color:var(--muted);font-weight:500;font-size:12px}
   <section id="v-manage" class="hidden">
     <div class="card">
       <h2>إضافة فيديو</h2>
-      <p class="sub">عند الرفع تُستخرج بصمة بصرية لكل ثانية من الفيديو تلقائياً (قد يأخذ دقيقة للفيديو الطويل). الحد الأقصى لحجم الملف 500 ميجابايت.</p>
+      <p class="sub">عند الرفع تُستخرج بصمة بصرية لكل ثانية من الفيديو تلقائياً (قد يأخذ دقيقة للفيديو الطويل). الحد الأقصى لحجم الملف 100 ميجابايت.</p>
       <div class="row">
         <div style="flex:2 1 220px"><label class="f">اسم الفيديو</label><input type="text" id="uTitle" placeholder="يؤخذ من اسم الملف إن تُرك فارغاً"></div>
         <div><label class="f">التصنيف</label><select id="uCat"></select></div>
       </div>
       <label class="f">الوصف (اختياري)</label><input type="text" id="uDesc">
       <label style="margin-top:12px" class="drop" id="uDrop"><b>اضغط هنا لاختيار الفيديو</b><span>MP4 / WEBM / MOV</span><input type="file" id="uFile" accept="video/*" class="fpick"></label>
-      <p class="sub" id="uStatus" style="margin-top:8px"></p>
+      <p class="sub" id="uStatus" style="margin-top:8px"></p><button class="btn alt sm hidden" id="uCancel">إلغاء الرفع</button>
       <div class="bar hidden" id="uBar"><i></i></div>
     </div>
     <div class="card">
@@ -343,6 +342,7 @@ const FB_CONFIG = {
   messagingSenderId: "1019195077066",
   appId: "1:1019195077066:web:2e7bf5799703cf413edf33"
 };
+const CLD={cloud:"qp2ouyo6", preset:"rbhan_upload"};
 let db=null, storage=null, auth=null, myId=null, isOwner=false, demo=false;
 const AV="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><circle cx="14" cy="14" r="14" fill="#888"/><circle cx="14" cy="11" r="5" fill="#ddd"/><path d="M5 24c2-5 16-5 18 0" fill="#ddd"/></svg>');
 const profCache={}; let allUsers=null;
@@ -427,19 +427,22 @@ function loadVideo(file){
     v.src = URL.createObjectURL(file); v.load();
   });
 }
-function seek(v,t){ return new Promise(res=>{ const done=()=>{v.removeEventListener("seeked",done);clearTimeout(to);res();}; const to=setTimeout(done,4000); v.addEventListener("seeked",done); v.currentTime=Math.min(t, Math.max(0,v.duration-0.05)); }); }
+function seek(v,t){ return new Promise(res=>{ let fin=false; const done=()=>{ if(fin) return; fin=true; v.removeEventListener("seeked",onS); clearTimeout(to); res(); };
+  const onS=()=>{ if(v.requestVideoFrameCallback){ const t2=setTimeout(done,300); v.requestVideoFrameCallback(()=>{clearTimeout(t2);done();}); } else setTimeout(done,30); };
+  const to=setTimeout(done,1500); v.addEventListener("seeked",onS); v.currentTime=Math.min(t, Math.max(0,v.duration-0.05)); }); }
 function thumbOf(src,w,h){ const c=document.createElement("canvas"); c.width=320; c.height=Math.round(320*h/w)||180; c.getContext("2d").drawImage(src,0,0,c.width,c.height); return c.toDataURL("image/jpeg",.7); }
 
-async function indexVideo(file, onProg){
+async function indexVideo(file, onProg, isCancelled){
   const v = await loadVideo(file);
   const dur = v.duration;
   if(!isFinite(dur)||dur<=0) throw new Error("مدة الفيديو غير معروفة — جرّب تحويله إلى MP4");
   if(!v.videoWidth) throw new Error("ما قدرنا نقرأ صورة الفيديو — جرّب ملف MP4 (H.264)");
-  const step = dur<=900 ? 1 : dur/900;
+  const step = dur<=300 ? 1 : dur/300;
   const n = Math.max(1, Math.floor(dur/step)+1);
   let hashes="", thumb="";
   const thumbAt = Math.min(dur*0.1, 5);
   for(let i=0;i<n;i++){
+    if(isCancelled && isCancelled()){ URL.revokeObjectURL(v.src); v.remove(); throw new Error("تم الإلغاء"); }
     await seek(v, i*step);
     hashes += hashOf(v, v.videoWidth, v.videoHeight);
     if(!thumb && i*step>=thumbAt) thumb = thumbOf(v, v.videoWidth, v.videoHeight);
@@ -654,45 +657,54 @@ $("v-subs").addEventListener("click",async e=>{
 ["dragleave","drop"].forEach(ev=>$("uDrop").addEventListener(ev,e=>{e.preventDefault();$("uDrop").classList.remove("over")}));
 $("uDrop").addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) uploadVideo(f); });
 $("uFile").onchange=()=>{ const f=$("uFile").files[0]; if(f) uploadVideo(f); $("uFile").value=""; };
-let uploading=false;
+let uploading=false, cancelUp=false, curTask=null;
+$("uCancel").onclick=()=>{ cancelUp=true; try{ curTask&&curTask.abort(); }catch{} };
 async function uploadVideo(file){
   if(uploading) return toast("انتظر انتهاء الرفع الحالي");
   const st=$("uStatus"), bar=$("uBar"); const mb=(file.size/1048576).toFixed(1);
   if(!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) { st.textContent="❌ الملف المختار مو فيديو"; return; }
-  if(file.size>500*1024*1024) { st.textContent=`❌ حجم الفيديو ${mb} ميجابايت — الحد الأقصى 500.`; return; }
+  if(file.size>100*1024*1024) { st.textContent=`❌ حجم الفيديو ${mb} ميجابايت — الحد الأقصى 100. اضغط الفيديو أو قصّه.`; return; }
   if(!db||!storage||!isAdmin()){ st.textContent="❌ الرفع للمالك والأدمنز فقط."; return; }
-  uploading=true; bar.classList.remove("hidden"); bar.firstElementChild.style.width="0";
+  uploading=true; cancelUp=false; bar.classList.remove("hidden"); bar.firstElementChild.style.width="0"; $("uCancel").classList.remove("hidden");
+  let lock=null; try{ lock=await navigator.wakeLock.request("screen"); }catch{}
+  let upP=0, fpP=0, upDone=false;
+  const draw=()=>{ bar.firstElementChild.style.width=Math.round((upP*0.6+fpP*0.4)*100)+"%";
+    st.textContent=`⏳ رفع الملف ${Math.round(upP*100)}% · البصمة ${Math.round(fpP*100)}% — خلّ الصفحة مفتوحة ولا تقفل الشاشة`; };
+  draw();
   try{
-    st.textContent="جاري استخراج البصمة البصرية…";
-    const idx=await indexVideo(file,p=>{ bar.firstElementChild.style.width=(p*80)+"%"; st.textContent=`جاري استخراج البصمة البصرية… ${Math.round(p*100)}%`; });
-    st.textContent="جاري رفع الملف…";
-    let assetId="", url="", localUrl="";
-    const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
-    const storagePath="videos/"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+"."+ext;
-    const task=storage.ref(storagePath).put(file,{contentType:file.type||"video/mp4"});
-    await new Promise((res,rej)=>task.on("state_changed",sn=>{ const p=sn.bytesTransferred/(sn.totalBytes||1); bar.firstElementChild.style.width=(80+p*12)+"%"; st.textContent=`جاري رفع الملف… ${Math.round(p*100)}%`; },rej,res));
-    url=await task.snapshot.ref.getDownloadURL();
-    bar.firstElementChild.style.width="92%";
+    // 1) الرفع على Cloudinary يبدأ فوراً
+    let lastT=Date.now();
+    const upPromise=new Promise((res,rej)=>{
+      const xhr=new XMLHttpRequest(); curTask=xhr;
+      xhr.open("POST",`https://api.cloudinary.com/v1_1/${CLD.cloud}/video/upload`);
+      xhr.upload.onprogress=e=>{ if(e.lengthComputable){ upP=e.loaded/e.total; lastT=Date.now(); draw(); } };
+      const wd=setInterval(()=>{ if(upDone){clearInterval(wd);return;} if(Date.now()-lastT>60000){ clearInterval(wd); try{xhr.abort();}catch{} rej({code:"stalled"}); } },5000);
+      xhr.onload=()=>{ clearInterval(wd); let j={}; try{ j=JSON.parse(xhr.responseText); }catch{}
+        if(xhr.status>=200&&xhr.status<300&&j.secure_url){ upDone=true; upP=1; draw(); res(j); }
+        else rej({code:"cloudinary", message:(j.error&&j.error.message)||("HTTP "+xhr.status)}); };
+      xhr.onerror=()=>{ clearInterval(wd); rej({code:"network"}); };
+      xhr.onabort=()=>{ clearInterval(wd); rej({code:"canceled"}); };
+      const fd=new FormData(); fd.append("file",file); fd.append("upload_preset",CLD.preset); xhr.send(fd);
+    });
+    // 2) البصمة بالتوازي
+    const fpPromise=indexVideo(file,p=>{ fpP=p; draw(); },()=>cancelUp);
+    const [up, idx]=await Promise.all([upPromise, fpPromise]);
+    st.textContent="⏳ جاري الحفظ…";
     const doc={ title: $("uTitle").value.trim() || file.name.replace(/\.[^.]+$/,""), desc:$("uDesc").value.trim(), category:$("uCat").value||"",
-      storagePath, url, thumb:idx.thumb, duration:idx.duration, step:idx.step, hashes:idx.hashes, size:file.size, chapters:[], createdAt:Date.now(), addedBy:myId||"" };
-    if(db){ await db.collection("videos").add(doc); } else { videos.push({...doc,id:"d"+Date.now(),localUrl}); onVideos(); }
+      cldId:up.public_id, url:up.secure_url, thumb:idx.thumb, duration:idx.duration, step:idx.step, hashes:idx.hashes, size:file.size, chapters:[], createdAt:Date.now(), addedBy:myId||"" };
+    await db.collection("videos").add(doc);
     bar.firstElementChild.style.width="100%"; st.textContent="✅ تمت إضافة «"+doc.title+"»"; $("uTitle").value=""; $("uDesc").value="";
   }catch(err){ const c=err&&err.code;
-    st.textContent="❌ "+(c==="quota_exceeded"?"امتلأت المساحة — احذف فيديوهات قديمة":
-      (c==="permission-denied"||c==="storage/unauthorized")?"ما عندك صلاحية الرفع — لازم تكون المالك أو أدمن":
-      c==="resource_exhausted"?"طلبات كثيرة — انتظر دقيقة وجرّب":
-      (err&&err.message)||"فشل الرفع")+(c?` (${c})`:""); }
-  uploading=false;
+    try{ if(!upDone) curTask&&curTask.abort(); }catch{}
+    st.textContent="❌ "+(cancelUp?"تم إلغاء الرفع":
+      c==="stalled"?"الرفع وقف دقيقة كاملة بدون تقدّم — تأكد من الإنترنت وجرّب مرة ثانية":
+      c==="network"?"انقطع الاتصال أثناء الرفع — جرّب مرة ثانية":
+      c==="cloudinary"?"Cloudinary رفض الملف: "+err.message:
+      c==="permission-denied"?"ما عندك صلاحية الحفظ — لازم تكون المالك أو أدمن":
+      (err&&err.message)||"فشل الرفع"); }
+  try{ lock&&lock.release(); }catch{}
+  $("uCancel").classList.add("hidden"); curTask=null; uploading=false;
 }
-function renderManage(){
-  catOptions($("uCat"),false);
-  const r=[...videos].sort((a,b)=>b.createdAt-a.createdAt);
-  $("mTable").innerHTML = r.length ? r.map(v=>`<tr><td><div style="display:flex;gap:8px;align-items:center"><div style="width:64px;aspect-ratio:16/9;border-radius:6px;background:#000 url('${esc(v.thumb)}') center/cover;flex:none"></div><span>${esc(v.title)}</span></div></td>
-    <td>${esc(v.category||"—")}</td><td class="ltr">${fmt(v.duration)}</td><td>${(v.chapters||[]).length||"—"}</td><td>${fmtDate(v.createdAt)}</td>
-    <td><button class="btn alt sm" data-edit="${esc(v.id)}">تعديل</button></td></tr>`).join("") : `<tr><td colspan="6" class="empty">لا توجد فيديوهات بعد.</td></tr>`;
-}
-$("mTable").onclick=e=>{ const b=e.target.closest("[data-edit]"); if(b) openEdit(b.dataset.edit); };
-
 /* ---------- تعديل وتقسيم ---------- */
 let editing=null;
 function chapRow(c={title:"",start:0,end:0}){ const d=document.createElement("div"); d.className="chap";
@@ -718,7 +730,7 @@ $("eSave").onclick=async()=>{
 };
 $("eDel").onclick=()=>{ $("cMsg").textContent=`حذف «${editing.title}» نهائياً؟ لا يمكن التراجع.`; $("mConfirm").classList.add("on"); };
 $("cYes").onclick=async()=>{ $("mConfirm").classList.remove("on"); const v=editing;
-  try{ if(db){ await db.doc("videos/"+v.id).delete(); if(v.storagePath) storage.ref(v.storagePath).delete().catch(()=>{}); } else { videos=videos.filter(x=>x!==v); onVideos(); }
+  try{ if(db){ await db.doc("videos/"+v.id).delete();  } else { videos=videos.filter(x=>x!==v); onVideos(); }
     $("mEdit").classList.remove("on"); toast("تم الحذف"); }catch(err){ toast("تعذر الحذف"); } };
 
 /* ---------- الإعدادات ---------- */
@@ -831,7 +843,7 @@ function init(){
   applyBrand(); renderNav();
   if(!window.firebase){ showLogin(true); $("lErr").textContent="تعذّر تحميل Firebase — تأكد من الاتصال."; $("gLogin").disabled=true; return; }
   firebase.initializeApp(FB_CONFIG);
-  auth=firebase.auth(); db=firebase.firestore(); storage=firebase.storage();
+  auth=firebase.auth(); db=firebase.firestore(); storage=true;
   auth.getRedirectResult().catch(e=>{ $("lErr").textContent="تعذّر تسجيل الدخول: "+e.code; });
   auth.onAuthStateChanged(u=>{ if(!u){ showLogin(true); return; } showLogin(false); start(u); });
 }
